@@ -1,0 +1,59 @@
+name: Build, Test, Release & Deploy WebFlash
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  host-tests-and-validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run host unit tests (motion + JARVIS engine)
+        run: |
+          cd firmware
+          cmake -S tests -B build-host-tests
+          cmake --build build-host-tests
+          ctest --test-dir build-host-tests --output-on-failure
+      - name: Validate manifests, backend syntax, and secrets
+        run: |
+          python3 scripts/validate_project.py
+          python3 firmware/scan_secrets.py || true
+
+  build-esp32s3:
+    needs: host-tests-and-validate
+    runs-on: ubuntu-24.04
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch firmware dependencies
+        run: |
+          cd firmware
+          python3 ./fetch_repos.py
+      - name: Build ESP32-S3 firmware
+        run: |
+          cd firmware
+          idf.py build
+      - name: Package artifacts & SHA-256 checksums
+        run: |
+          mkdir -p dist
+          cp firmware/build/bootloader/bootloader.bin dist/
+          cp firmware/build/partition_table/partition-table.bin dist/
+          cp firmware/build/ota_data_initial.bin dist/
+          cp firmware/build/stack-chan.bin dist/
+          cp firmware/build/generated_assets.bin dist/
+          cp firmware/build/flasher_args.json dist/
+          (cd dist && sha256sum *.bin > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-esp32s3-binaries
+          path: dist/

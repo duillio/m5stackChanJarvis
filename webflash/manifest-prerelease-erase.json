@@ -1,0 +1,17 @@
+{
+  "name": "m5stackChanJarvis — JARVIS AI Edition (Clean Install)",
+  "version": "0.9.0-rc.1",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "firmware/v0.9.0-rc.1/bootloader.bin", "offset": 0 },
+        { "path": "firmware/v0.9.0-rc.1/partition-table.bin", "offset": 32768 },
+        { "path": "firmware/v0.9.0-rc.1/ota_data_initial.bin", "offset": 53248 },
+        { "path": "firmware/v0.9.0-rc.1/stack-chan.bin", "offset": 131072 },
+        { "path": "firmware/v0.9.0-rc.1/generated_assets.bin", "offset": 10485760 }
+      ]
+    }
+  ]
+}

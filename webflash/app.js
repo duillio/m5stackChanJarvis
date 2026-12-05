@@ -1,0 +1,201 @@
+/*
+ * JARVIS Firmware Center — WebFlash & Integrated Web Serial Monitor
+ */
+(function () {
+  // Start animated JARVIS Orb preview in hero
+  const heroCanvas = document.getElementById("heroOrb");
+  if (heroCanvas && window.createJarvisRenderer) {
+    window.createJarvisRenderer(heroCanvas, { avatar: 1, theme: 0, state: "SPEAKING", autoVoice: true });
+  }
+
+  // Channel selector + destructive install warning
+  const selChannel = document.getElementById("selChannel");
+  const espBtn = document.getElementById("espInstallBtn");
+  const warnBox = document.getElementById("flashWarning");
+  selChannel.addEventListener("change", () => {
+    const manifest = selChannel.value;
+    espBtn.setAttribute("manifest", manifest);
+    if (manifest.includes("erase")) {
+      warnBox.innerHTML =
+        "<strong>ATENÇÃO — INSTALAÇÃO DESTRUTIVA:</strong> Esta opção apaga toda a flash (incluindo Wi-Fi e configurações salvas em NVS). Faça backup antes!";
+      warnBox.style.borderColor = "rgba(255, 66, 82, 0.7)";
+      warnBox.style.color = "#ffadb5";
+    } else {
+      warnBox.innerHTML =
+        "<strong>Modo seguro (Preservar NVS):</strong> Grava bootloader, tabela de partições, otadata, firmware e assets preservando a partição NVS (<code>0x9000</code>).";
+      warnBox.style.borderColor = "rgba(255, 170, 43, 0.4)";
+      warnBox.style.color = "#ffd48a";
+    }
+  });
+
+  // Web Serial Monitor (115200 baud)
+  let port = null;
+  let reader = null;
+  let writer = null;
+  let keepReading = false;
+  let paused = false;
+  const allLines = [];
+
+  const logEl = document.getElementById("serialLog");
+  const badge = document.getElementById("serialBadge");
+  const btnConn = document.getElementById("btnSerialConnect");
+  const btnDisc = document.getElementById("btnSerialDisconnect");
+  const btnPause = document.getElementById("btnSerialPause");
+  const selFilter = document.getElementById("selLogFilter");
+  const chkAuto = document.getElementById("chkAutoScroll");
+
+  function setBadge(text, cls) {
+    badge.textContent = text;
+    badge.className = `badge ${cls || ""}`;
+  }
+
+  function classify(line) {
+    const u = line.toUpperCase();
+    if (u.includes("ERR") || u.includes("FAIL") || u.includes("PANIC") || u.startsWith("E (")) return "ERROR";
+    if (u.includes("WIFI") || u.includes("IP:") || u.includes("RSSI") || u.includes("NETWORK")) return "WIFI";
+    if (u.includes("AUDIO") || u.includes("I2S") || u.includes("MIC")) return "AUDIO";
+    if (u.includes("AVATAR") || u.includes("JARVIS") || u.includes("FPS")) return "AVATAR";
+    if (u.includes("AI") || u.includes("XIAOZHI")) return "AI";
+    if (u.includes("HTTP") || u.includes("WEB")) return "WEB";
+    return "SYSTEM";
+  }
+
+  function parseTelemetry(line) {
+    const ipM = line.match(/IP:\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/i);
+    if (ipM) document.getElementById("tIp").textContent = ipM[1];
+    const rssiM = line.match(/RSSI[:=]\s*(-?\d+)/i);
+    if (rssiM) document.getElementById("tRssi").textContent = `${rssiM[1]} dBm`;
+    const heapM = line.match(/Heap:\s*(\d+)\s*KB/i);
+    if (heapM) document.getElementById("tHeap").textContent = `${heapM[1]} KB`;
+    const fpsM = line.match(/FPS:\s*(\d+)/i);
+    if (fpsM) document.getElementById("tFps").textContent = fpsM[1];
+    const upM = line.match(/Uptime:\s*(\d+s)/i);
+    if (upM) document.getElementById("tUptime").textContent = upM[1];
+    const ssidM = line.match(/Wi-?Fi:\s*([^\s(,]+)/i);
+    if (ssidM) document.getElementById("tSsid").textContent = ssidM[1];
+  }
+
+  function renderLog() {
+    const filter = selFilter.value;
+    const visible = allLines.filter(item => filter === "ALL" || item.cat === filter).map(item => item.text);
+    logEl.textContent = visible.slice(-500).join("\n");
+    if (chkAuto.checked) logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function appendLine(text) {
+    const cat = classify(text);
+    allLines.push({ cat, text });
+    if (allLines.length > 2000) allLines.shift();
+    parseTelemetry(text);
+    if (!paused) renderLog();
+  }
+
+  async function disconnectSerial() {
+    keepReading = false;
+    try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch (_) {}
+    try { if (writer) { writer.releaseLock(); } } catch (_) {}
+    try { if (port) { await port.close(); } } catch (_) {}
+    reader = null; writer = null; port = null;
+    btnConn.disabled = false;
+    btnDisc.disabled = true;
+    setBadge("DESCONECTADO", "");
+    appendLine("[SYSTEM] Porta serial desconectada.");
+  }
+
+  async function connectSerial() {
+    if (!("serial" in navigator)) {
+      setBadge("SEM WEB SERIAL", "err");
+      appendLine("[ERROR] Seu navegador não suporta Web Serial API. Utilize Chrome ou Edge.");
+      return;
+    }
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      keepReading = true;
+      btnConn.disabled = true;
+      btnDisc.disabled = false;
+      setBadge("CONECTADO @ 115200", "ok");
+      appendLine("[SYSTEM] Conectado à porta serial @ 115200 baud.");
+
+      const decoder = new TextDecoderStream();
+      port.readable.pipeTo(decoder.writable).catch(() => {});
+      reader = decoder.readable.getReader();
+      writer = port.writable.getWriter();
+
+      let buf = "";
+      while (keepReading) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        const parts = buf.split(/\r?\n/);
+        buf = parts.pop() || "";
+        parts.forEach(l => { if (l.trim()) appendLine(l); });
+      }
+    } catch (err) {
+      setBadge("ERRO SERIAL", "err");
+      appendLine(`[ERROR] Falha serial: ${err.message || err}`);
+      await disconnectSerial();
+    }
+  }
+
+  // Release serial port automatically when user clicks Install so ESP Web Tools has exclusive access
+  espBtn.addEventListener("click", () => {
+    if (port) {
+      appendLine("[SYSTEM] Liberando porta serial para o ESP Web Tools...");
+      disconnectSerial();
+    }
+  });
+
+  btnConn.addEventListener("click", connectSerial);
+  btnDisc.addEventListener("click", disconnectSerial);
+  btnPause.addEventListener("click", () => {
+    paused = !paused;
+    btnPause.textContent = paused ? "Retomar" : "Pausar";
+    if (!paused) renderLog();
+  });
+  document.getElementById("btnSerialClear").addEventListener("click", () => {
+    allLines.length = 0;
+    logEl.textContent = "";
+  });
+  document.getElementById("btnSerialCopy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(logEl.textContent);
+    appendLine("[SYSTEM] Logs copiados para a área de transferência.");
+  });
+  document.getElementById("btnSerialExport").addEventListener("click", () => {
+    const blob = new Blob([allLines.map(x => x.text).join("\n")], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `jarvis-serial-${Date.now()}.log`;
+    a.click();
+  });
+  selFilter.addEventListener("change", renderLog);
+
+  async function sendRaw(cmd, maskInLog = false) {
+    if (!writer) {
+      appendLine("[ERROR] Conecte à porta serial antes de enviar comandos.");
+      return;
+    }
+    const enc = new TextEncoder();
+    await writer.write(enc.encode(cmd + "\r\n"));
+    appendLine(maskInLog ? "[WIFI] Credenciais Wi-Fi enviadas com segurança (senha oculta)." : `[TX] ${cmd}`);
+  }
+
+  document.getElementById("btnSerialSend").addEventListener("click", () => {
+    const inp = document.getElementById("inpSerialCmd");
+    if (inp.value.trim()) {
+      sendRaw(inp.value.trim(), false);
+      inp.value = "";
+    }
+  });
+
+  document.getElementById("btnWifiSend").addEventListener("click", () => {
+    const ssid = document.getElementById("wifiSsid").value.trim();
+    const pass = document.getElementById("wifiPass").value;
+    if (!ssid) {
+      appendLine("[ERROR] Informe o SSID da rede Wi-Fi.");
+      return;
+    }
+    sendRaw(`JARVIS:WIFI_SET:${ssid}:${pass}`, true);
+    document.getElementById("wifiPass").value = "";
+  });
+})();

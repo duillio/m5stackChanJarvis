@@ -1,0 +1,12 @@
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+backups/
+build/
+build-host-tests/
+*.bak
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JARVIS Avatar Simulator (320×240) — m5stackChanJarvis</title>
+  <style>
+    :root {
+      --bg: #03070e;
+      --panel: #0a1322;
+      --border: #173452;
+      --accent: #00d4ff;
+      --text: #e6f7ff;
+      --muted: #7e9eb8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #08182e 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+    .header {
+      max-width: 1120px;
+      margin: 0 auto 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-shadow: 0 0 18px rgba(0, 212, 255, 0.45);
+    }
+    .nav a {
+      color: var(--accent);
+      text-decoration: none;
+      margin-left: 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .disclaimer {
+      max-width: 1120px;
+      margin: 0 auto 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 175, 25, 0.08);
+      border: 1px solid rgba(255, 175, 25, 0.35);
+      color: #ffd580;
+      font-size: 0.85rem;
+    }
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(340px, 1.15fr) minmax(300px, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+    .stage-card, .ctrl-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    .bezel {
+      background: #020408;
+      border: 3px solid #1c3a59;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    canvas#jarvisCanvas {
+      width: 100%;
+      max-width: 640px;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 8px;
+      image-rendering: pixelated;
+      box-shadow: 0 0 36px rgba(0, 212, 255, 0.22);
+    }
+    .stage-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .ctrl-group { margin-bottom: 12px; }
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    select, input[type="range"] {
+      width: 100%;
+      background: #060e1a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    input[type="range"] { padding: 4px 0; border: none; accent-color: var(--accent); }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background: rgba(0, 212, 255, 0.14);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(0, 212, 255, 0.28); }
+    button.primary {
+      background: linear-gradient(90deg, #0088cc, #00d4ff);
+      color: #001321;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>J.A.R.V.I.S // AVATAR SIMULATOR (320×240)</h1>
+    <div class="nav">
+      <a href="../">WebFlash Portal</a>
+      <a href="https://github.com/duillio/m5stackChanJarvis" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    <strong>Aviso técnico:</strong> Este simulador web reproduz a renderização procedural em resolução nativa <code>320×240</code> no navegador para prévia visual. Ele <strong>não representa medições reais de FPS ou desempenho do ESP32-S3</strong>.
+  </div>
+
+  <div class="layout">
+    <div class="stage-card">
+      <div class="bezel" id="bezel">
+        <canvas id="jarvisCanvas" width="320" height="240"></canvas>
+        <div class="stage-meta">
+          <span id="metaResolution">RES: 320×240 (M5Stack CoreS3)</span>
+          <span id="metaState">STATE: IDLE</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="btnAutoVoice">Simular Fala / Áudio</button>
+        <button id="btnBoot">Replay Boot Sequence</button>
+        <button id="btnFullscreen">Fullscreen</button>
+      </div>
+    </div>
+
+    <div class="ctrl-card">
+      <div class="ctrl-group">
+        <label>Avatar (8 integrados)</label>
+        <select id="selAvatar">
+          <option value="1" selected>02 — JARVIS Orb (Principal)</option>
+          <option value="0">01 — Original StackChan</option>
+          <option value="2">03 — JARVIS Reactor</option>
+          <option value="3">04 — AI Neural Network</option>
+          <option value="4">05 — Smiley AI</option>
+          <option value="5">06 — Cyber Eye</option>
+          <option value="6">07 — Audio Spectrum</option>
+          <option value="7">08 — HAL Interface</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Tema (10 integrados)</label>
+        <select id="selTheme">
+          <option value="0" selected>JARVIS Blue</option>
+          <option value="1">Arc Reactor</option>
+          <option value="2">Cyberpunk</option>
+          <option value="3">Matrix Green</option>
+          <option value="4">Ultron Red</option>
+          <option value="5">Purple AI</option>
+          <option value="6">Golden AI</option>
+          <option value="7">White Hologram</option>
+          <option value="8">AMOLED Black</option>
+          <option value="9">Rainbow Dynamic</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label>Estado Visual (13 estados)</label>
+        <select id="selState">
+          <option value="BOOTING">BOOTING — Formação progressiva</option>
+          <option value="IDLE" selected>IDLE — Pulsação suave</option>
+          <option value="LISTENING">LISTENING — Ciano / Microfone</option>
+          <option value="THINKING">THINKING — Roxo / Rotação acelerada</option>
+          <option value="SPEAKING">SPEAKING — Azul luminoso / Voz</option>
+          <option value="SUCCESS">SUCCESS — Verde / Expansão</option>
+          <option value="ERROR">ERROR — Vermelho / Alerta</option>
+          <option value="OFFLINE">OFFLINE — Âmbar / Reduzido</option>
+          <option value="SLEEPING">SLEEPING — Azul escuro / Repouso</option>
+          <option value="UPDATING">UPDATING — Progresso OTA</option>
+          <option value="LOW_BATTERY">LOW_BATTERY — Laranja</option>
+          <option value="CHARGING">CHARGING — Fluxo energético</option>
+          <option value="MUSIC">MUSIC — Multicolorido</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <label><span>Intensidade do Áudio</span><span id="valAudio">0%</span></label>
+        <input id="rngAudio" type="range" min="0" max="100" value="0" />
+      </div>
+
+      <div class="ctrl-group">
+        <label><span>Velocidade da Animação</span><span id="valSpeed">100%</span></label>
+        <input id="rngSpeed" type="range" min="50" max="200" value="100" />
+      </div>
+
+      <div class="ctrl-group">
+        <label><span>Quantidade de Partículas</span><span id="valParticles">56</span></label>
+        <input id="rngParticles" type="range" min="16" max="96" value="56" />
+      </div>
+    </div>
+  </div>
+
+  <script src="simulator.js"></script>
+</body>
+</html>

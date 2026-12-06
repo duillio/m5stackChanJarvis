@@ -229,12 +229,16 @@
         </div>
 
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-          <div style="font-size:.82rem;color:var(--accent);font-weight:700;">Provisionamento Wi-Fi via Serial (Local)</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:.82rem;color:var(--accent);font-weight:700;">Provisionamento Wi-Fi via Serial (Local)</div>
+            <button id="btnWifiRefresh" type="button">Atualizar / Exibir Wi-Fi</button>
+          </div>
           <div class="wifi-row">
             <input id="wifiSsid" placeholder="SSID da rede Wi-Fi" autocomplete="off" />
             <input id="wifiPass" type="password" placeholder="Senha Wi-Fi (nunca exibida nos logs)" autocomplete="off" />
             <button id="btnWifiSend">Enviar Wi-Fi</button>
           </div>
+          <div id="wifiFeedback" class="feedback-box" hidden role="status" aria-live="polite"></div>
         </div>
       </section>
 

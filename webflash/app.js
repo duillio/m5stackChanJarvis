@@ -61,10 +61,11 @@
   }
 
   function parseTelemetry(line) {
+    let wifiUpdated = false;
     const ipM = line.match(/IP:\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/i);
-    if (ipM) document.getElementById("tIp").textContent = ipM[1];
+    if (ipM) { document.getElementById("tIp").textContent = ipM[1]; wifiUpdated = true; }
     const rssiM = line.match(/RSSI[:=]\s*(-?\d+)/i);
-    if (rssiM) document.getElementById("tRssi").textContent = `${rssiM[1]} dBm`;
+    if (rssiM) { document.getElementById("tRssi").textContent = `${rssiM[1]} dBm`; wifiUpdated = true; }
     const heapM = line.match(/Heap:\s*(\d+)\s*KB/i);
     if (heapM) document.getElementById("tHeap").textContent = `${heapM[1]} KB`;
     const fpsM = line.match(/FPS:\s*(\d+)/i);
@@ -72,9 +73,12 @@
     const upM = line.match(/Uptime:\s*(\d+s)/i);
     if (upM) document.getElementById("tUptime").textContent = upM[1];
     const ssidM = line.match(/Wi-?Fi:\s*([^\s(,]+)/i);
-    if (ssidM) document.getElementById("tSsid").textContent = ssidM[1];
+    if (ssidM) { document.getElementById("tSsid").textContent = ssidM[1]; wifiUpdated = true; }
     const wakeM = line.match(/WAKE[_ ]?WORD[:=]\s*([^\r\n|]+)/i);
     if (wakeM) document.getElementById("tWake").textContent = wakeM[1].trim();
+    if (wifiUpdated && typeof window._refreshWifiBoxIfVisible === "function") {
+      window._refreshWifiBoxIfVisible();
+    }
   }
 
   function renderLog() {
@@ -261,14 +265,81 @@
     });
   }
 
-  document.getElementById("btnWifiSend").addEventListener("click", () => {
+  const wifiFeedback = document.getElementById("wifiFeedback");
+
+  function renderWifiStatusBox(headerMsg, isOk = true) {
+    if (!wifiFeedback) return;
+    const ssid = document.getElementById("tSsid").textContent || "—";
+    const ip = document.getElementById("tIp").textContent || "—";
+    const rssi = document.getElementById("tRssi").textContent || "—";
+    const hasIp = ip && ip !== "—" && ip !== "0.0.0.0";
+    const ccLink = hasIp
+      ? `<a href="http://${ip}/" target="_blank" rel="noopener" style="color:var(--accent);font-weight:700;">http://${ip}/</a>`
+      : "<code>aguardando IP do dispositivo</code>";
+    wifiFeedback.hidden = false;
+    wifiFeedback.className = `feedback-box ${isOk ? "ok" : "err"}`;
+    wifiFeedback.innerHTML =
+      `<strong>${isOk ? "✓" : "✕"} ${headerMsg}</strong>` +
+      `<div style="margin-top:6px;font-family:monospace;font-size:.8rem;">` +
+      `SSID: <strong>${ssid}</strong> &nbsp;|&nbsp; IP: <strong>${ip}</strong> &nbsp;|&nbsp; RSSI: <strong>${rssi}</strong><br>` +
+      `Control Center: ${ccLink} &nbsp;|&nbsp; Senha: <em>oculta por segurança</em></div>`;
+  }
+
+  window._refreshWifiBoxIfVisible = () => {
+    if (wifiFeedback && !wifiFeedback.hidden) {
+      renderWifiStatusBox("Configuração Wi-Fi atualizada em tempo real:", true);
+    }
+  };
+
+  const btnWifiRefresh = document.getElementById("btnWifiRefresh");
+  if (btnWifiRefresh) {
+    btnWifiRefresh.addEventListener("click", async () => {
+      if (!writer) {
+        appendLine("[ERROR] Conecte à porta serial para consultar as configurações de Wi-Fi.");
+        if (wifiFeedback) {
+          wifiFeedback.hidden = false;
+          wifiFeedback.className = "feedback-box err";
+          wifiFeedback.innerHTML =
+            `<strong>✕ Erro: Porta serial desconectada.</strong>` +
+            `<ol><li>Conecte o StackChan via USB-C.</li><li>Clique em <strong>Conectar Serial</strong> no topo esquerdo.</li><li>Clique novamente em <strong>Atualizar / Exibir Wi-Fi</strong>.</li></ol>`;
+        }
+        return;
+      }
+      await sendRaw("JARVIS:WIFI_STATUS", false);
+      renderWifiStatusBox("Consulta Wi-Fi enviada (JARVIS:WIFI_STATUS). Dados atuais:", true);
+    });
+  }
+
+  document.getElementById("btnWifiSend").addEventListener("click", async () => {
     const ssid = document.getElementById("wifiSsid").value.trim();
     const pass = document.getElementById("wifiPass").value;
     if (!ssid) {
       appendLine("[ERROR] Informe o SSID da rede Wi-Fi.");
+      if (wifiFeedback) {
+        wifiFeedback.hidden = false;
+        wifiFeedback.className = "feedback-box err";
+        wifiFeedback.innerHTML = "<strong>✕ Erro:</strong> Informe o SSID da rede Wi-Fi antes de enviar.";
+      }
       return;
     }
-    sendRaw(`JARVIS:WIFI_SET:${ssid}:${pass}`, true);
+    if (!writer) {
+      appendLine("[ERROR] Conecte à porta serial antes de enviar credenciais Wi-Fi.");
+      if (wifiFeedback) {
+        wifiFeedback.hidden = false;
+        wifiFeedback.className = "feedback-box err";
+        wifiFeedback.innerHTML =
+          `<strong>✕ Erro: Porta serial desconectada.</strong>` +
+          `<ol><li>Clique em <strong>Conectar Serial</strong> no topo esquerdo.</li><li>Depois clique novamente em <strong>Enviar Wi-Fi</strong>.</li></ol>`;
+      }
+      return;
+    }
+    const ok = await sendRaw(`JARVIS:WIFI_SET:${ssid}:${pass}`, true);
     document.getElementById("wifiPass").value = "";
+    if (ok) {
+      document.getElementById("tSsid").textContent = ssid;
+      renderWifiStatusBox(`Credenciais enviadas para "${ssid.replace(/[<>&"]/g, "")}". Aguarde alguns segundos e clique em Atualizar / Exibir Wi-Fi para ver o IP:`, true);
+    } else {
+      renderWifiStatusBox("Falha ao enviar credenciais pela porta serial.", false);
+    }
   });
 })();

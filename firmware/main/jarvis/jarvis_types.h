@@ -12,7 +12,7 @@ namespace jarvis {
 
 constexpr const char* FIRMWARE_NAME    = "m5stackChanJarvis";
 constexpr const char* FIRMWARE_EDITION = "JARVIS AI Edition";
-constexpr const char* JARVIS_VERSION   = "0.9.0-rc.1";
+constexpr const char* JARVIS_VERSION   = "0.9.0-rc.2";
 constexpr const char* UPSTREAM_COMMIT  = "28b9f0c";
 
 enum class JarvisState : uint8_t {

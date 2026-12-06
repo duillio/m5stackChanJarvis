@@ -10,6 +10,7 @@
 #include <apps/apps.h>
 #include <hal/hal.h>
 #include <hal/hal_toggles.h>
+#include <jarvis/serial_cli.h>
 
 using namespace mooncake;
 using namespace smooth_ui_toolkit;
@@ -22,6 +23,7 @@ extern "C" void app_main(void)
 
     // HAL init
     GetHAL().init();
+    jarvis::startSerialCli();
 
     // Setup ui hal
     ui_hal::on_delay([](uint32_t ms) { GetHAL().delay(ms); });

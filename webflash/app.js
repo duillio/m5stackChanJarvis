@@ -175,11 +175,17 @@
   async function sendRaw(cmd, maskInLog = false) {
     if (!writer) {
       appendLine("[ERROR] Conecte à porta serial antes de enviar comandos.");
-      return;
+      return false;
     }
-    const enc = new TextEncoder();
-    await writer.write(enc.encode(cmd + "\r\n"));
-    appendLine(maskInLog ? "[WIFI] Credenciais Wi-Fi enviadas com segurança (senha oculta)." : `[TX] ${cmd}`);
+    try {
+      const enc = new TextEncoder();
+      await writer.write(enc.encode(cmd + "\r\n"));
+      appendLine(maskInLog ? "[WIFI] Credenciais Wi-Fi enviadas com segurança (senha oculta)." : `[TX] ${cmd}`);
+      return true;
+    } catch (err) {
+      appendLine(`[ERROR] Falha ao enviar comando serial: ${err.message || err}`);
+      return false;
+    }
   }
 
   document.getElementById("btnSerialSend").addEventListener("click", () => {
@@ -192,25 +198,66 @@
 
   const selWake = document.getElementById("selWakePhrase");
   const inpWakeCustom = document.getElementById("inpWakeCustom");
+  const wakeFeedback = document.getElementById("wakeFeedback");
+
+  function showWakeFeedback(ok, title, steps) {
+    if (!wakeFeedback) return;
+    wakeFeedback.hidden = false;
+    wakeFeedback.className = `feedback-box ${ok ? "ok" : "err"}`;
+    const listHtml = steps.map(s => `<li>${s}</li>`).join("");
+    wakeFeedback.innerHTML = `<strong>${ok ? "✓ Sucesso:" : "✕ Erro:"}</strong> ${title}<ol>${listHtml}</ol>`;
+  }
+
   if (selWake && inpWakeCustom) {
     selWake.addEventListener("change", () => {
       const isCustom = selWake.value === "CUSTOM";
       inpWakeCustom.disabled = !isCustom;
       if (isCustom) inpWakeCustom.focus();
       else inpWakeCustom.value = "";
+      if (wakeFeedback) wakeFeedback.hidden = true;
     });
-    document.getElementById("btnWakeSend").addEventListener("click", () => {
+    document.getElementById("btnWakeSend").addEventListener("click", async () => {
       const phrase = (selWake.value === "CUSTOM" ? inpWakeCustom.value : selWake.value).trim();
       if (!phrase) {
         appendLine("[ERROR] Informe uma frase de ativação válida.");
+        showWakeFeedback(false, "Frase de ativação vazia.", [
+          "Selecione uma frase predefinida ou digite uma frase personalizada.",
+          "Clique novamente em <strong>Aplicar Frase</strong>."
+        ]);
         return;
       }
       if (phrase.length > 48) {
         appendLine("[ERROR] A frase de ativação deve ter no máximo 48 caracteres.");
+        showWakeFeedback(false, "Frase muito longa (máximo de 48 caracteres).", [
+          "Reduza o texto para até 48 caracteres.",
+          "Clique novamente em <strong>Aplicar Frase</strong>."
+        ]);
         return;
       }
-      document.getElementById("tWake").textContent = phrase;
-      sendRaw(`JARVIS:WAKE_SET:${phrase}`, false);
+      if (!writer) {
+        appendLine("[ERROR] Conecte à porta serial antes de aplicar a frase de ativação.");
+        showWakeFeedback(false, "Dispositivo não conectado na porta serial.", [
+          "Conecte o M5Stack StackChan ao computador via cabo USB-C de dados.",
+          "Clique em <strong>Conectar Serial</strong> no topo esquerdo e selecione a porta do ESP32-S3.",
+          "Depois de conectado, clique novamente em <strong>Aplicar Frase</strong>."
+        ]);
+        return;
+      }
+      const ok = await sendRaw(`JARVIS:WAKE_SET:${phrase}`, false);
+      if (ok) {
+        document.getElementById("tWake").textContent = phrase;
+        const safePhrase = phrase.replace(/[<>&"]/g, "");
+        showWakeFeedback(true, `Frase <code>${safePhrase}</code> enviada ao StackChan!`, [
+          "Verifique no <strong>Monitor Serial</strong> acima se o dispositivo confirmou o recebimento.",
+          "A configuração é gravada em NVS; se desejar, reinicie o StackChan para validar no boot.",
+          "Próximo passo: teste falando a frase de ativação ou toque uma vez na tela do StackChan para iniciar a escuta (o modelo ESP-SR nativo reconhece <code>Hi StackChan</code> localmente)."
+        ]);
+      } else {
+        showWakeFeedback(false, "Falha ao transmitir o comando pela porta serial.", [
+          "Verifique se o cabo USB-C continua conectado e se nenhum outro programa está usando a porta.",
+          "Clique em <strong>Desconectar</strong>, reconecte a porta serial e tente novamente."
+        ]);
+      }
     });
   }
 

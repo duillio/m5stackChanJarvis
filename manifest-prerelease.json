@@ -1,0 +1,19 @@
+{
+  "name": "m5stackChanJarvis — JARVIS AI Edition (Pre-release)",
+  "version": "0.9.0-rc.2",
+  "home_assistant_domain": "esphome",
+  "funding_url": "https://github.com/duillio/m5stackChanJarvis",
+  "new_install_prompt_erase": false,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "firmware/v0.9.0-rc.2/bootloader.bin", "offset": 0 },
+        { "path": "firmware/v0.9.0-rc.2/partition-table.bin", "offset": 32768 },
+        { "path": "firmware/v0.9.0-rc.2/ota_data_initial.bin", "offset": 53248 },
+        { "path": "firmware/v0.9.0-rc.2/stack-chan.bin", "offset": 131072 },
+        { "path": "firmware/v0.9.0-rc.2/generated_assets.bin", "offset": 10485760 }
+      ]
+    }
+  ]
+}

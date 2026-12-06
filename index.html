@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JARVIS Firmware Center — m5stackChanJarvis WebFlash</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    :root {
+      --bg: #03070e;
+      --surface: #0a1322;
+      --surface2: #060d18;
+      --border: #173452;
+      --accent: #00d4ff;
+      --accent2: #39ff9c;
+      --warn: #ffaa2b;
+      --danger: #ff4252;
+      --text: #e6f7ff;
+      --muted: #82a3be;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #0a1f38 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(4, 10, 20, 0.88);
+      backdrop-filter: blur(8px);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 16px var(--accent);
+    }
+    .brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: 2px; color: var(--accent); }
+    .brand small { display: block; color: var(--muted); font-size: 0.76rem; }
+    nav a {
+      color: var(--text); text-decoration: none; margin-left: 16px; font-size: 0.9rem; font-weight: 600;
+    }
+    nav a:hover { color: var(--accent); }
+    main { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    .top-grid {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.3fr) minmax(340px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .top-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 1.05rem; letter-spacing: 1px; color: var(--accent);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 0.72rem; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+    }
+    .badge.ok { border-color: rgba(57,255,156,.5); color: var(--accent2); background: rgba(57,255,156,.08); }
+    .badge.warn { border-color: rgba(255,170,43,.5); color: var(--warn); background: rgba(255,170,43,.1); }
+    .badge.err { border-color: rgba(255,66,82,.5); color: var(--danger); background: rgba(255,66,82,.1); }
+    .serial-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+    button, select, input {
+      background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 11px; font-size: 0.84rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: linear-gradient(90deg, #0088cc, #00d4ff); color: #001424; border: none;
+    }
+    button.danger { border-color: rgba(255,66,82,.6); color: #ff8e98; }
+    #serialLog {
+      height: 300px; overflow-y: auto; background: #02050a; border: 1px solid #132c45;
+      border-radius: 10px; padding: 10px; font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.79rem; white-space: pre-wrap; word-break: break-word; color: #b8e7ff;
+    }
+    .cmd-row { display: flex; gap: 8px; margin-top: 10px; }
+    .cmd-row input { flex: 1; }
+    .telemetry-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px; margin-top: 12px;
+    }
+    .tele-box {
+      background: var(--surface2); border: 1px solid #132c45; border-radius: 8px; padding: 8px;
+    }
+    .tele-box span { display: block; font-size: 0.7rem; color: var(--muted); }
+    .tele-box strong { font-family: monospace; font-size: 0.88rem; color: var(--accent); }
+    .hero-preview {
+      display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 14px;
+    }
+    canvas#heroOrb {
+      width: 100%; max-width: 320px; aspect-ratio: 4 / 3; background: #000;
+      border-radius: 12px; border: 2px solid #1a3b5c; box-shadow: 0 0 32px rgba(0, 212, 255, 0.25);
+    }
+    .flash-box {
+      background: var(--surface2); border: 1px solid #1b3d61; border-radius: 12px; padding: 14px;
+    }
+    .warn-box {
+      background: rgba(255, 170, 43, 0.08); border: 1px solid rgba(255, 170, 43, 0.4);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; color: #ffd48a; margin: 10px 0;
+    }
+    .feedback-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.82rem; line-height: 1.45;
+    }
+    .feedback-box.ok {
+      background: rgba(57, 255, 156, 0.09); border: 1px solid rgba(57, 255, 156, 0.45); color: #b9ffd9;
+    }
+    .feedback-box.err {
+      background: rgba(255, 66, 82, 0.1); border: 1px solid rgba(255, 66, 82, 0.5); color: #ffb3ba;
+    }
+    .feedback-box ol { margin: 6px 0 0; padding-left: 18px; }
+    .info-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px;
+    }
+    ul { padding-left: 18px; margin: 6px 0; color: #c7e6f7; font-size: 0.88rem; }
+    code { background: #071323; padding: 2px 6px; border-radius: 5px; color: #7be8ff; font-size: 0.82rem; }
+    .wifi-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
+    @media (max-width: 640px) { .wifi-row { grid-template-columns: 1fr; } }
+    esp-web-install-button { display: inline-block; margin-top: 8px; }
+    footer { text-align: center; padding: 24px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>JARVIS FIRMWARE CENTER</h1>
+        <small>m5stackChanJarvis — JARVIS AI Edition (M5Stack StackChan CoreS3)</small>
+      </div>
+    </div>
+    <nav>
+      <a href="simulator/">Simulador 320×240</a>
+      <a href="https://github.com/duillio/m5stackChanJarvis/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/duillio/m5stackChanJarvis/blob/main/docs/RECOVERY.md" target="_blank" rel="noopener">Recuperação</a>
+      <a href="https://github.com/duillio/m5stackChanJarvis" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="top-grid">
+      <!-- TOP-LEFT: INTEGRATED WEB SERIAL MONITOR -->
+      <section class="card" aria-label="Monitor Serial Integrado">
+        <h2>
+          <span>MONITOR SERIAL INTEGRADO (115200 BAUD)</span>
+          <span id="serialBadge" class="badge">DESCONECTADO</span>
+        </h2>
+
+        <div class="serial-toolbar">
+          <button class="primary" id="btnSerialConnect">Conectar Serial</button>
+          <button class="danger" id="btnSerialDisconnect" disabled>Desconectar</button>
+          <button id="btnSerialPause">Pausar</button>
+          <button id="btnSerialClear">Limpar</button>
+          <button id="btnSerialCopy">Copiar</button>
+          <button id="btnSerialExport">Exportar .log</button>
+          <select id="selLogFilter" title="Filtrar por categoria">
+            <option value="ALL">Filtro: TODOS</option>
+            <option value="SYSTEM">SYSTEM</option>
+            <option value="WIFI">WIFI</option>
+            <option value="AUDIO">AUDIO</option>
+            <option value="AVATAR">AVATAR</option>
+            <option value="AI">AI</option>
+            <option value="WEB">WEB</option>
+            <option value="ERROR">ERROR</option>
+          </select>
+          <label style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="chkAutoScroll" checked /> Auto-scroll
+          </label>
+        </div>
+
+        <div id="serialLog" role="log" aria-live="polite">[SYSTEM] Pronto. Clique em "Conectar Serial" (Chrome/Edge) para monitorar o ESP32-S3 em 115200 baud.
+[SYSTEM] O monitor desconecta automaticamente se você iniciar a gravação via WebFlash.</div>
+
+        <div class="cmd-row">
+          <input id="inpSerialCmd" placeholder="Enviar comando serial (ex: JARVIS:STATUS)..." />
+          <button id="btnSerialSend">Enviar</button>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="tele-box"><span>Wi-Fi SSID</span><strong id="tSsid">—</strong></div>
+          <div class="tele-box"><span>IP Local</span><strong id="tIp">—</strong></div>
+          <div class="tele-box"><span>RSSI</span><strong id="tRssi">—</strong></div>
+          <div class="tele-box"><span>Firmware</span><strong id="tVer">0.9.0-rc.2</strong></div>
+          <div class="tele-box"><span>Heap Livre</span><strong id="tHeap">—</strong></div>
+          <div class="tele-box"><span>FPS</span><strong id="tFps">—</strong></div>
+          <div class="tele-box"><span>Uptime</span><strong id="tUptime">—</strong></div>
+          <div class="tele-box"><span>Wake Word</span><strong id="tWake">JARVIS</strong></div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div style="font-size:.82rem;color:var(--accent);font-weight:700;">Frase de Ativação (Wake Word) via Serial</div>
+          <div class="wifi-row">
+            <select id="selWakePhrase" title="Selecionar frase de ativação">
+              <option value="JARVIS" selected>JARVIS (Padrão)</option>
+              <option value="Hey JARVIS">Hey JARVIS</option>
+              <option value="Olá JARVIS">Olá JARVIS</option>
+              <option value="Hi StackChan">Hi StackChan (ESP-SR nativo)</option>
+              <option value="Assistente">Assistente</option>
+              <option value="Computador">Computador</option>
+              <option value="CUSTOM">Personalizada...</option>
+            </select>
+            <input id="inpWakeCustom" placeholder="Digite a frase personalizada..." autocomplete="off" disabled />
+            <button id="btnWakeSend">Aplicar Frase</button>
+          </div>
+          <div style="margin-top:6px;font-size:.74rem;color:var(--muted);">
+            Salva a preferência em NVS via comando <code>JARVIS:WAKE_SET:&lt;frase&gt;</code>. Nota: o modelo local ESP-SR embutido reconhece nativamente <code>Hi StackChan</code>; frases customizadas são aplicadas à configuração/perfil do assistente e ativação por toque permanece ativa.
+          </div>
+          <div id="wakeFeedback" class="feedback-box" hidden role="status" aria-live="polite"></div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:.82rem;color:var(--accent);font-weight:700;">Provisionamento Wi-Fi via Serial (Local)</div>
+            <button id="btnWifiRefresh" type="button">Atualizar / Exibir Wi-Fi</button>
+          </div>
+          <div class="wifi-row">
+            <input id="wifiSsid" placeholder="SSID da rede Wi-Fi" autocomplete="off" />
+            <input id="wifiPass" type="password" placeholder="Senha Wi-Fi (nunca exibida nos logs)" autocomplete="off" />
+            <button id="btnWifiSend">Enviar Wi-Fi</button>
+          </div>
+          <div id="wifiFeedback" class="feedback-box" hidden role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- TOP-RIGHT: JARVIS DEMO + WEBFLASH INSTALLER -->
+      <section class="card">
+        <h2>
+          <span>INSTALAÇÃO WEBFLASH (ESP WEB TOOLS)</span>
+          <span class="badge warn">PRÉ-RELEASE v0.9.0-rc.2</span>
+        </h2>
+
+        <div class="hero-preview">
+          <canvas id="heroOrb" width="320" height="240"></canvas>
+          <a href="simulator/" style="color:var(--accent);font-size:.85rem;font-weight:600;">Abrir Simulador Completo (8 Avatares × 10 Temas × 13 Estados) →</a>
+        </div>
+
+        <div class="flash-box">
+          <label style="display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px;">Canal / Versão (somente binários reais compilados)</label>
+          <select id="selChannel" style="width:100%;margin-bottom:10px;">
+            <option value="manifest-prerelease.json">v0.9.0-rc.2 — Beta / Pré-release (Preservar NVS / Wi-Fi)</option>
+            <option value="manifest-prerelease-erase.json">v0.9.0-rc.2 — Beta / Pré-release (Instalação Limpa — APAGA NVS)</option>
+          </select>
+
+          <div id="flashWarning" class="warn-box">
+            <strong>Modo seguro (Preservar NVS):</strong> Grava bootloader, tabela de partições, otadata, firmware e assets preservando a partição NVS (<code>0x9000</code>). Faça backup da flash original antes de continuar.
+          </div>
+
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;">
+            <esp-web-install-button id="espInstallBtn" manifest="manifest-prerelease.json">
+              <button slot="activate" class="primary" style="padding:11px 18px;font-size:.95rem;">Instalar JARVIS v0.9.0-rc.2</button>
+              <span slot="unsupported">Navegador sem Web Serial — use Google Chrome ou Microsoft Edge.</span>
+              <span slot="not-allowed">Web Serial requer HTTPS ou localhost.</span>
+            </esp-web-install-button>
+            <a href="https://github.com/duillio/m5stackChanJarvis/releases/tag/v0.9.0-rc.2" target="_blank" rel="noopener">
+              <button type="button">Baixar Binários + SHA-256</button>
+            </a>
+          </div>
+          <div style="margin-top:10px;font-size:.78rem;color:var(--muted);">
+            Base upstream: <code>m5stack/StackChan@28b9f0c</code> (v1.6.2) • Publicado: <code>2026-12-05</code> • Compilado com <code>ESP-IDF v6.1</code>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="info-grid">
+      <section class="card">
+        <h2>HARDWARE COMPATÍVEL</h2>
+        <ul>
+          <li><strong>M5Stack StackChan</strong> com <strong>CoreS3 (ESP32-S3)</strong></li>
+          <li>16 MB Flash + 8 MB PSRAM • Display Touch 320×240 RGB565</li>
+          <li>Áudio AW88298 + ES7210 • Câmera GC0308 • Servos Yaw/Pitch</li>
+          <li>Offsets reais validados: <code>0x0</code>, <code>0x8000</code>, <code>0xd000</code>, <code>0x20000</code>, <code>0xa00000</code></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>RECURSOS DA v0.9.0-rc.1</h2>
+        <ul>
+          <li><strong>Avatar Engine Procedural</strong> com 8 avatares (JARVIS Orb + Original StackChan preservado)</li>
+          <li><strong>13 Estados Visuais</strong> + <strong>10 Temas NVS</strong> + 4 Perfis de FPS</li>
+          <li><strong>Audio Visualizer</strong> em tempo real + <strong>Motion Engine</strong> seguro</li>
+          <li><strong>JARVIS Control Center</strong> (HTTP local + REST API protegida)</li>
+          <li>Smart Display, System Diagnostics e Backend FastAPI opcional</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>BACKUP & RECUPERAÇÃO</h2>
+        <ul>
+          <li>Antes de gravar, execute <code>scripts/backup_flash.ps1</code> (Windows) ou <code>backup_flash.sh</code> (Linux).</li>
+          <li>Para restaurar a firmware oficial de fábrica, utilize o <strong>M5Burner</strong> oficial da M5Stack (categoria CoreS3 → StackChan).</li>
+          <li>Esta firmware <strong>nunca modifica eFuses</strong>, Secure Boot ou Flash Encryption.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    m5stackChanJarvis — JARVIS AI Edition • MIT License • Baseado em <a href="https://github.com/m5stack/StackChan" style="color:var(--accent);">m5stack/StackChan</a>
+  </footer>
+
+  <script src="simulator/simulator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

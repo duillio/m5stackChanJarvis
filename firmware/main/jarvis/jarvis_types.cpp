@@ -165,6 +165,7 @@ void ConfigStore::load()
     readStr("aimodel", _cfg.aiModel);
     readStr("aiurl", _cfg.aiEndpoint);
     readStr("ailang", _cfg.aiLanguage);
+    readStr("wakeword", _cfg.wakeWord);
     readStr("apikey", _api_key);
     readStr("admtok", _admin_token);
     nvs_close(h);
@@ -202,6 +203,7 @@ void ConfigStore::save()
     nvs_set_str(h, "aimodel", _cfg.aiModel.c_str());
     nvs_set_str(h, "aiurl", _cfg.aiEndpoint.c_str());
     nvs_set_str(h, "ailang", _cfg.aiLanguage.c_str());
+    nvs_set_str(h, "wakeword", _cfg.wakeWord.c_str());
     if (!_api_key.empty()) {
         nvs_set_str(h, "apikey", _api_key.c_str());
     }

@@ -123,6 +123,7 @@ struct JarvisConfig {
     std::string aiEndpoint    = "";
     std::string aiLanguage    = "pt-BR";
     std::string personality   = "JARVIS";
+    std::string wakeWord      = "JARVIS";
     float aiTemperature       = 0.7f;
     uint16_t aiMaxTokens      = 256;
     uint16_t aiTimeoutMs      = 15000;

@@ -122,6 +122,7 @@ static esp_err_t handleStatus(httpd_req_t* req)
     doc["motion"]        = cfg.motionEnabled;
     doc["camera_priv"]   = cfg.cameraPrivacyMode;
     doc["ai_provider"]   = aiProviderToString(cfg.aiProvider);
+    doc["wake_word"]     = cfg.wakeWord;
     doc["api_key_set"]   = ConfigStore::instance().hasApiKey();  // Never expose raw key!
 
     std::string body;
@@ -163,6 +164,10 @@ static esp_err_t handleConfigPost(httpd_req_t* req)
     if (doc["motion"].is<bool>()) cfg.motionEnabled = doc["motion"].as<bool>();
     if (doc["particle_count"].is<int>()) cfg.particleCount = std::clamp(doc["particle_count"].as<int>(), 16, 96);
     if (doc["anim_speed"].is<int>()) cfg.animSpeed = std::clamp(doc["anim_speed"].as<int>(), 50, 200);
+    if (doc["wake_word"].is<const char*>()) {
+        std::string w = doc["wake_word"].as<const char*>();
+        if (!w.empty() && w.size() <= 48) cfg.wakeWord = std::move(w);
+    }
     if (doc["api_key"].is<const char*>()) ConfigStore::instance().setApiKey(doc["api_key"].as<const char*>());
 
     ConfigStore::instance().save();

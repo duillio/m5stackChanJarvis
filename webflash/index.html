@@ -194,6 +194,27 @@
           <div class="tele-box"><span>Heap Livre</span><strong id="tHeap">—</strong></div>
           <div class="tele-box"><span>FPS</span><strong id="tFps">—</strong></div>
           <div class="tele-box"><span>Uptime</span><strong id="tUptime">—</strong></div>
+          <div class="tele-box"><span>Wake Word</span><strong id="tWake">JARVIS</strong></div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div style="font-size:.82rem;color:var(--accent);font-weight:700;">Frase de Ativação (Wake Word) via Serial</div>
+          <div class="wifi-row">
+            <select id="selWakePhrase" title="Selecionar frase de ativação">
+              <option value="JARVIS" selected>JARVIS (Padrão)</option>
+              <option value="Hey JARVIS">Hey JARVIS</option>
+              <option value="Olá JARVIS">Olá JARVIS</option>
+              <option value="Hi StackChan">Hi StackChan (ESP-SR nativo)</option>
+              <option value="Assistente">Assistente</option>
+              <option value="Computador">Computador</option>
+              <option value="CUSTOM">Personalizada...</option>
+            </select>
+            <input id="inpWakeCustom" placeholder="Digite a frase personalizada..." autocomplete="off" disabled />
+            <button id="btnWakeSend">Aplicar Frase</button>
+          </div>
+          <div style="margin-top:6px;font-size:.74rem;color:var(--muted);">
+            Salva a preferência em NVS via comando <code>JARVIS:WAKE_SET:&lt;frase&gt;</code>. Nota: o modelo local ESP-SR embutido reconhece nativamente <code>Hi StackChan</code>; frases customizadas são aplicadas à configuração/perfil do assistente e ativação por toque permanece ativa.
+          </div>
         </div>
 
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">

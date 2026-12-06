@@ -73,6 +73,8 @@
     if (upM) document.getElementById("tUptime").textContent = upM[1];
     const ssidM = line.match(/Wi-?Fi:\s*([^\s(,]+)/i);
     if (ssidM) document.getElementById("tSsid").textContent = ssidM[1];
+    const wakeM = line.match(/WAKE[_ ]?WORD[:=]\s*([^\r\n|]+)/i);
+    if (wakeM) document.getElementById("tWake").textContent = wakeM[1].trim();
   }
 
   function renderLog() {
@@ -187,6 +189,30 @@
       inp.value = "";
     }
   });
+
+  const selWake = document.getElementById("selWakePhrase");
+  const inpWakeCustom = document.getElementById("inpWakeCustom");
+  if (selWake && inpWakeCustom) {
+    selWake.addEventListener("change", () => {
+      const isCustom = selWake.value === "CUSTOM";
+      inpWakeCustom.disabled = !isCustom;
+      if (isCustom) inpWakeCustom.focus();
+      else inpWakeCustom.value = "";
+    });
+    document.getElementById("btnWakeSend").addEventListener("click", () => {
+      const phrase = (selWake.value === "CUSTOM" ? inpWakeCustom.value : selWake.value).trim();
+      if (!phrase) {
+        appendLine("[ERROR] Informe uma frase de ativação válida.");
+        return;
+      }
+      if (phrase.length > 48) {
+        appendLine("[ERROR] A frase de ativação deve ter no máximo 48 caracteres.");
+        return;
+      }
+      document.getElementById("tWake").textContent = phrase;
+      sendRaw(`JARVIS:WAKE_SET:${phrase}`, false);
+    });
+  }
 
   document.getElementById("btnWifiSend").addEventListener("click", () => {
     const ssid = document.getElementById("wifiSsid").value.trim();
